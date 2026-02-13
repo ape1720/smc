@@ -1,973 +1,403 @@
 <!DOCTYPE html>
-
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Mouse Interaction App</title>
-
+    <title>Sarcastic Mouse App</title>
     <script src="https://cdn.tailwindcss.com"></script>
-
     <style>
-
         body {
-
             transition: background-color 0.5s ease;
-
             height: 100vh;
-
             margin: 0;
-
             display: flex;
-
             align-items: center;
-
             justify-content: center;
-
             overflow: hidden;
-
             font-family: system-ui, -apple-system, sans-serif;
-
             user-select: none;
-
             cursor: pointer;
-
         }
-
-
 
         .word-overlay {
-
             position: absolute;
-
             font-size: 8rem;
-
             font-weight: 900;
-
             text-transform: uppercase;
-
             pointer-events: none;
-
             opacity: 0;
-
             transform: scale(0.5);
-
             transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-
             text-align: center;
-
             line-height: 1;
-
             z-index: 10;
-
         }
-
-
 
         .word-overlay.active {
-
             opacity: 1;
-
             transform: scale(1);
-
         }
 
-
-
-        /* Wonky Milestone Styling */
-
+        /* Milestone 67 Styling */
         .word-overlay.wonky {
-
             text-transform: none;
-
         }
-
         
-
         .word-overlay.wonky.active {
-
             transform: scale(1) rotate(-8deg);
-
         }
-
-
 
         .word-overlay.wonky.slide-off {
-
             transition: transform 1.5s ease-in, opacity 1s ease-in;
-
             transform: translateY(100vh) rotate(10deg);
-
             opacity: 0;
-
         }
-
-
 
         .hint {
-
             position: fixed;
-
             bottom: 20px;
-
             background: rgba(0,0,0,0.1);
-
             padding: 10px 20px;
-
             border-radius: 99px;
-
             font-size: 0.9rem;
-
             color: rgba(0,0,0,0.6);
-
             text-align: center;
-
             z-index: 20;
-
         }
-
-
 
         #counter-badge {
-
             position: fixed;
-
             top: 20px;
-
             right: 20px;
-
             font-size: 0.8rem;
-
             opacity: 0.5;
-
             z-index: 20;
-
         }
-
-
-
-        /* Sparkle Style */
 
         .sparkle {
-
             position: absolute;
-
             width: 20px;
-
             height: 20px;
-
             background: white;
-
             clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-
             pointer-events: none;
-
             animation: sparkle-anim 0.8s ease-in-out forwards;
-
             z-index: 30;
-
         }
-
-
 
         @keyframes sparkle-anim {
-
             0% { transform: scale(0) rotate(0deg); opacity: 0; }
-
             50% { opacity: 1; }
-
             100% { transform: scale(1.5) rotate(180deg); opacity: 0; }
-
         }
-
-
-
-        /* Confetti Style */
 
         .confetti {
-
             position: absolute;
-
             width: 10px;
-
             height: 10px;
-
             pointer-events: none;
-
             z-index: 25;
-
             animation: confetti-fall linear forwards;
-
         }
-
-
 
         @keyframes confetti-fall {
-
             0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
-
             100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
-
         }
-
     </style>
-
 </head>
-
 <body>
 
-
-
     <div id="counter-badge">Double Clicks: 0</div>
-
     <div id="word" class="word-overlay">LEFT</div>
-
     
-
     <div class="hint">
-
         Left: Pop | Right: Deflate<br>
-
-        10s: Major Arpeggio | 20s: Minor Arpeggio
-
+        10s: Arpeggio & Sarcastic British Man
     </div>
 
-
-
     <script>
-
         const wordEl = document.getElementById('word');
-
         const counterEl = document.getElementById('counter-badge');
-
         let currentBg = { r: 255, g: 255, b: 255 };
-
         let timeoutId = null;
-
         let doubleClickCount = 0;
 
-        const apiKey = ""; // Provided by environment
-
-
-
-        // Audio Context Setup
-
         let audioCtx = null;
-
-
+        const synth = window.speechSynthesis;
 
         function initAudio() {
-
             if (!audioCtx) {
-
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
             }
-
         }
-
-
 
         // --- Visual Effects ---
-
-
-
         function createSparkle() {
-
             const s = document.createElement('div');
-
             s.className = 'sparkle';
-
             s.style.left = Math.random() * 100 + 'vw';
-
             s.style.top = Math.random() * 100 + 'vh';
-
             s.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 80%)`;
-
             document.body.appendChild(s);
-
             setTimeout(() => s.remove(), 800);
-
         }
-
-
 
         let sparkleInterval = null;
-
         function startSparkling() {
-
             if (sparkleInterval) return;
-
             sparkleInterval = setInterval(createSparkle, 50);
-
         }
-
-
 
         function stopSparkling() {
-
             clearInterval(sparkleInterval);
-
             sparkleInterval = null;
-
         }
-
-
 
         function triggerConfetti() {
-
             for (let i = 0; i < 100; i++) {
-
                 const c = document.createElement('div');
-
                 c.className = 'confetti';
-
                 c.style.top = '0px'; 
-
                 c.style.left = Math.random() * 100 + 'vw';
-
                 c.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
-
                 c.style.width = (Math.random() * 8 + 4) + 'px';
-
                 c.style.height = (Math.random() * 8 + 4) + 'px';
-
                 c.style.animationDuration = (Math.random() * 2 + 1) + 's';
-
                 c.style.animationDelay = (Math.random() * 0.5) + 's';
-
                 document.body.appendChild(c);
-
                 setTimeout(() => c.remove(), 3000);
-
             }
-
         }
 
-
-
-        // --- Audio Generation ---
-
-
-
+        // --- SFX Generation ---
         function playPopSound() {
-
             initAudio();
-
             const osc = audioCtx.createOscillator();
-
             const gain = audioCtx.createGain();
-
             const startFreq = 140 + Math.random() * 40; 
-
             const endFreq = 700 + Math.random() * 200;
-
             const duration = 0.08 + Math.random() * 0.04;
-
             osc.type = 'sine';
-
             osc.frequency.setValueAtTime(startFreq, audioCtx.currentTime);
-
             osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
-
             gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-
             gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-
             osc.connect(gain);
-
             gain.connect(audioCtx.destination);
-
             osc.start();
-
             osc.stop(audioCtx.currentTime + duration);
-
         }
-
-
 
         function playDeflateSound() {
-
             initAudio();
-
             const duration = 0.3 + Math.random() * 0.2; 
-
             const bufferSize = audioCtx.sampleRate * duration;
-
             const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-
             const data = buffer.getChannelData(0);
-
             for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
-
             const noise = audioCtx.createBufferSource();
-
             noise.buffer = buffer;
-
             const filter = audioCtx.createBiquadFilter();
-
             filter.type = 'lowpass';
-
             const startFilter = 1400 + Math.random() * 400;
-
             const endFilter = 30 + Math.random() * 20;
-
             filter.frequency.setValueAtTime(startFilter, audioCtx.currentTime);
-
             filter.frequency.exponentialRampToValueAtTime(endFilter, audioCtx.currentTime + duration);
-
             const gain = audioCtx.createGain();
-
             gain.gain.setValueAtTime(0.15 + Math.random() * 0.1, audioCtx.currentTime);
-
             gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
-
             noise.connect(filter);
-
             filter.connect(gain);
-
             gain.connect(audioCtx.destination);
-
             noise.start();
-
         }
-
-
 
         function playRandomTriad() {
-
             initAudio();
-
             const now = audioCtx.currentTime;
-
             const root = 220 + Math.random() * 440;
-
             const notes = [root, root * 1.25, root * 1.5];
-
             notes.forEach((freq, i) => {
-
                 const osc = audioCtx.createOscillator();
-
                 const gain = audioCtx.createGain();
-
                 osc.type = 'triangle';
-
                 osc.frequency.setValueAtTime(freq, now + (i * 0.05));
-
                 gain.gain.setValueAtTime(0, now + (i * 0.05));
-
                 gain.gain.linearRampToValueAtTime(0.15, now + (i * 0.05) + 0.02);
-
                 gain.gain.exponentialRampToValueAtTime(0.001, now + (i * 0.05) + 0.4);
-
                 osc.connect(gain);
-
                 gain.connect(audioCtx.destination);
-
                 osc.start(now + (i * 0.05));
-
                 osc.stop(now + (i * 0.05) + 0.5);
-
             });
-
         }
-
-
 
         function playSprightlyArpeggio(count) {
-
             initAudio();
-
             const now = audioCtx.currentTime;
-
             const root = 130.81 + Math.random() * 65; 
-
-            
-
             const isWonky = count === 67;
-
             const milestone = isWonky ? 7 : count / 10;
-
             const isMajor = isWonky ? true : (milestone % 2 !== 0);
-
             const triad = isMajor ? [1, 1.25, 1.5] : [1, 1.2, 1.5];
-
-            
-
             const baseNotes = 7 + (milestone - 1) * 3;
-
             const numNotes = baseNotes % 2 === 0 ? baseNotes + 1 : baseNotes;
-
             const tempo = 0.07; 
-
             const midPoint = Math.floor(numNotes / 2);
 
-
-
             for (let i = 0; i < numNotes; i++) {
-
-                let sequenceIndex;
-
-                if (isMajor) {
-
-                    sequenceIndex = i <= midPoint ? i : (numNotes - 1 - i);
-
-                } else {
-
-                    sequenceIndex = i <= midPoint ? (midPoint - i) : (i - midPoint);
-
-                }
-
-
-
-                const octave = Math.floor(sequenceIndex / 3);
-
-                const noteIndex = sequenceIndex % 3;
-
-                let ratio = triad[noteIndex] * Math.pow(2, octave);
-
+                let seqIdx = i <= midPoint ? i : (numNotes - 1 - i);
+                if (!isMajor) seqIdx = i <= midPoint ? (midPoint - i) : (i - midPoint);
                 
-
+                const octave = Math.floor(seqIdx / 3);
+                const noteIndex = seqIdx % 3;
+                let ratio = triad[noteIndex] * Math.pow(2, octave);
                 let freq = root * ratio;
-
-                if (isWonky) {
-
-                    freq += (Math.random() - 0.5) * 30; 
-
-                }
-
-
+                if (isWonky) freq += (Math.random() - 0.5) * 35; 
 
                 const osc = audioCtx.createOscillator();
-
                 const gain = audioCtx.createGain();
-
                 osc.type = isMajor ? 'sine' : 'triangle'; 
-
-                
-
-                const jitter = isWonky ? (Math.random() * 0.05) : 0;
-
+                const jitter = isWonky ? (Math.random() * 0.06) : 0;
                 const startTime = now + (i * tempo) + jitter;
-
-
-
+                
                 osc.frequency.setValueAtTime(freq, startTime);
-
                 gain.gain.setValueAtTime(0, startTime);
-
                 gain.gain.linearRampToValueAtTime(0.2, startTime + 0.01);
-
                 gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.25);
-
                 
-
                 osc.connect(gain);
-
                 gain.connect(audioCtx.destination);
-
-                
-
                 osc.start(startTime);
-
                 osc.stop(startTime + 0.4);
-
             }
-
         }
 
-
-
-        // --- TTS and Voice Logic ---
-
-        
-
-        async function speakMotivation(count) {
-
+        // --- Web Speech API (Works on GitHub Pages) ---
+        function speakMotivation(count) {
             if (count === 67) return; 
 
-
-
             let phrase = "";
-
             if (count === 100) {
-
                 phrase = "Resetting. Seek help. Now.";
-
             } else if (count % 20 === 0) {
-
-                const index = (count / 20) - 1;
-
                 const layers = [
-
-                    ["Oh, well done. Truly.", "Twenty? Groundbreaking achievement. Really."],
-
-                    ["Riveting. My heart races.", "Forty? How profoundly dull."],
-
-                    ["Halfway. Simply thrilling.", "Sixty? Do get a hobby."],
-
-                    ["Eighty? Please just stop.", "Absolute peak performance. Sadly."]
-
+                    "Oh, well done. Truly.",
+                    "Riveting. My heart races.",
+                    "Halfway. Simply thrilling.",
+                    "Eighty? Please just stop."
                 ];
-
-                const options = layers[index] || layers[0];
-
-                phrase = options[Math.floor(Math.random() * options.length)];
-
+                phrase = layers[Math.floor((count / 20) - 1)] || layers[0];
             } else {
-
-                const short = [
-
-                    "Oh, well done. Really.",
-
-                    "Fascinating. Please stop.",
-
-                    "Groundbreaking. Absolutely.",
-
-                    "Nearly there. Sadly.",
-
-                    "Stunning display. Honestly."
-
-                ];
-
+                const short = ["Oh, well done.", "Fascinating. Stop.", "Groundbreaking.", "Nearly there.", "Stunning display."];
                 phrase = short[Math.floor(Math.random() * short.length)];
-
             }
 
+            const utterance = new SpeechSynthesisUtterance(phrase);
+            const voices = synth.getVoices();
+            // Aim for British male, fallback to general English
+            const britishVoice = voices.find(v => v.lang.includes('en-GB') && v.name.toLowerCase().includes('male')) || 
+                                voices.find(v => v.lang.includes('en-GB')) || 
+                                voices.find(v => v.lang.includes('en'));
             
+            if (britishVoice) utterance.voice = britishVoice;
+            utterance.pitch = 0.75; 
+            utterance.rate = 0.85;  
 
-            let retries = 0;
-
-            const maxRetries = 5;
-
-            const callTts = async () => {
-
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
-
-                    method: 'POST',
-
-                    headers: { 'Content-Type': 'application/json' },
-
-                    body: JSON.stringify({
-
-                        contents: [{ parts: [{ text: `Say in a very sarcastic, deadpan British male voice: ${phrase}` }] }],
-
-                        generationConfig: {
-
-                            responseModalities: ["AUDIO"],
-
-                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } }
-
-                        }
-
-                    })
-
-                });
-
-                if (!response.ok) throw new Error('TTS API failed');
-
-                const result = await response.json();
-
-                const audioData = result.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-
-                if (!audioData) throw new Error('No audio');
-
-                
-
-                const sampleRate = parseInt(audioData.mimeType.split('rate=')[1]) || 24000;
-
-                const wavBlob = pcmToWav(audioData.data, sampleRate);
-
-                const audio = new Audio(URL.createObjectURL(wavBlob));
-
-                
-
-                audio.onplay = () => startSparkling();
-
-                audio.onended = () => {
-
-                    stopSparkling();
-
-                    if (count === 100) {
-
-                        doubleClickCount = 0;
-
-                        counterEl.textContent = `Double Clicks: 0`;
-
-                        setBackground({ r: 240, g: 240, b: 240 });
-
-                        showWord("RESET");
-
-                    }
-
-                };
-
-
-
-                audio.play();
-
-            };
-
-            const retryWithBackoff = async () => {
-
-                try { await callTts(); } catch (err) {
-
-                    if (retries < maxRetries) {
-
-                        setTimeout(retryWithBackoff, Math.pow(2, retries++) * 1000);
-
-                    }
-
+            utterance.onstart = () => startSparkling();
+            utterance.onend = () => {
+                stopSparkling();
+                if (count === 100) {
+                    doubleClickCount = 0;
+                    counterEl.textContent = `Double Clicks: 0`;
+                    setBackground({ r: 240, g: 240, b: 240 });
+                    showWord("RESET");
                 }
-
             };
 
-            retryWithBackoff();
-
+            synth.speak(utterance);
         }
 
-
-
-        function pcmToWav(base64Pcm, sampleRate) {
-
-            const buffer = Uint8Array.from(atob(base64Pcm), c => c.charCodeAt(0)).buffer;
-
-            const samples = new Int16Array(buffer);
-
-            const wavBuffer = new ArrayBuffer(44 + samples.length * 2);
-
-            const view = new DataView(wavBuffer);
-
-            const writeString = (offset, string) => {
-
-                for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
-
-            };
-
-            writeString(0, 'RIFF');
-
-            view.setUint32(4, 36 + samples.length * 2, true);
-
-            writeString(8, 'WAVE');
-
-            writeString(12, 'fmt ');
-
-            view.setUint32(16, 16, true);
-
-            view.setUint16(20, 1, true);
-
-            view.setUint16(22, 1, true);
-
-            view.setUint32(24, sampleRate, true);
-
-            view.setUint32(28, sampleRate * 2, true);
-
-            view.setUint16(32, 2, true);
-
-            view.setUint16(34, 16, true);
-
-            writeString(36, 'data');
-
-            view.setUint32(40, samples.length * 2, true);
-
-            for (let i = 0; i < samples.length; i++) view.setInt16(44 + i * 2, samples[i], true);
-
-            return new Blob([wavBuffer], { type: 'audio/wav' });
-
-        }
-
-
-
-        // --- Interaction Logic ---
-
-
-
+        // --- Logic & Events ---
         function getRandomColor() {
-
             return { r: Math.floor(Math.random() * 256), g: Math.floor(Math.random() * 256), b: Math.floor(Math.random() * 256) };
-
         }
-
-
 
         function setBackground(color, isSpecial = false) {
-
             currentBg = color;
-
             document.body.style.backgroundColor = `rgb(${color.r}, ${color.g}, ${color.b})`;
-
             const brightness = (color.r * 299 + color.g * 587 + color.b * 114) / 1000;
-
-            if (isSpecial) {
-
-                wordEl.style.color = '#FFD700';
-
-                wordEl.style.textShadow = '0 0 20px rgba(255,215,0,0.5)';
-
-            } else {
-
-                wordEl.style.color = brightness > 125 ? 'black' : 'white';
-
-                wordEl.style.textShadow = 'none';
-
-            }
-
+            wordEl.style.color = isSpecial ? '#FFD700' : (brightness > 125 ? 'black' : 'white');
+            wordEl.style.textShadow = isSpecial ? '0 0 20px rgba(255,215,0,0.5)' : 'none';
         }
-
-
 
         function showWord(text, isWonky = false) {
-
             if (timeoutId) clearTimeout(timeoutId);
-
             wordEl.textContent = text;
-
-            
-
             wordEl.classList.remove('active', 'wonky', 'slide-off');
-
-            
-
-            if (isWonky) {
-
-                wordEl.classList.add('wonky');
-
-            }
-
-
-
+            if (isWonky) wordEl.classList.add('wonky');
             requestAnimationFrame(() => {
-
                 wordEl.classList.add('active');
-
-                
-
-                if (isWonky) {
-
-                    setTimeout(() => {
-
-                        wordEl.classList.add('slide-off');
-
-                    }, 800);
-
-                }
-
+                if (isWonky) setTimeout(() => wordEl.classList.add('slide-off'), 800);
             });
-
-
-
             timeoutId = setTimeout(() => {
-
                 wordEl.classList.remove('active', 'wonky', 'slide-off');
-
             }, isWonky ? 3000 : 2000);
-
         }
-
-
 
         let lastRightClickTime = 0;
 
-
-
         window.addEventListener('mousedown', (e) => {
-
             if (e.button === 0 && e.detail === 1) {
-
                 playPopSound();
-
                 setBackground(getRandomColor());
-
                 showWord('LEFT');
-
             }
-
         });
-
-
 
         window.addEventListener('contextmenu', (e) => {
-
             e.preventDefault();
-
             const now = Date.now();
-
             if (now - lastRightClickTime < 300) {
-
                 handleDoubleClick('RIGHT');
-
                 lastRightClickTime = 0;
-
             } else {
-
                 playDeflateSound();
-
                 const inv = { r: 255 - currentBg.r, g: 255 - currentBg.g, b: 255 - currentBg.b };
-
                 setBackground(inv);
-
                 showWord('RIGHT');
-
                 lastRightClickTime = now;
-
             }
-
         });
-
-
 
         window.addEventListener('dblclick', (e) => { if (e.button === 0) handleDoubleClick('LEFT'); });
 
-
-
         function handleDoubleClick(side) {
-
             doubleClickCount++;
-
             counterEl.textContent = `Double Clicks: ${doubleClickCount}`;
-
-            
-
             if (doubleClickCount === 67) {
-
                 triggerConfetti();
-
                 playSprightlyArpeggio(doubleClickCount);
-
                 showWord("six seven'!", true);
-
             } else if (doubleClickCount % 10 === 0) {
-
                 triggerConfetti();
-
                 playSprightlyArpeggio(doubleClickCount);
-
                 speakMotivation(doubleClickCount); 
-
                 showWord(doubleClickCount === 100 ? "FINALLY..." : `DOUBLE ${side}!!!`);
-
             } else {
-
                 playRandomTriad();
-
                 showWord(`DOUBLE ${side}`);
-
             }
-
             setBackground(getRandomColor(), true);
-
         }
 
-
-
         setBackground({ r: 240, g: 240, b: 240 });
-
+        // Trigger voice loading
+        synth.getVoices();
+        if (synth.onvoiceschanged !== undefined) {
+            synth.onvoiceschanged = () => synth.getVoices();
+        }
     </script>
-
 </body>
-
 </html>
