@@ -19,6 +19,18 @@
             cursor: pointer;
         }
 
+        #start-overlay {
+            position: fixed;
+            inset: 0;
+            background: white;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
         .word-overlay {
             position: absolute;
             font-size: 8rem;
@@ -38,7 +50,6 @@
             transform: scale(1);
         }
 
-        /* Milestone 67 Styling */
         .word-overlay.wonky {
             text-transform: none;
         }
@@ -108,6 +119,12 @@
 </head>
 <body>
 
+    <div id="start-overlay">
+        <h1 class="text-3xl font-bold mb-4">Sarcastic Mouse</h1>
+        <p class="mb-8">Click anywhere to enable audio and start.</p>
+        <button id="start-btn" class="px-8 py-3 bg-black text-white rounded-full font-bold hover:scale-105 transition-transform">START</button>
+    </div>
+
     <div id="counter-badge">Double Clicks: 0</div>
     <div id="word" class="word-overlay">LEFT</div>
     
@@ -119,18 +136,43 @@
     <script>
         const wordEl = document.getElementById('word');
         const counterEl = document.getElementById('counter-badge');
+        const startOverlay = document.getElementById('start-overlay');
+        const startBtn = document.getElementById('start-btn');
+        
         let currentBg = { r: 255, g: 255, b: 255 };
         let timeoutId = null;
         let doubleClickCount = 0;
+        let audioEnabled = false;
 
         let audioCtx = null;
         const synth = window.speechSynthesis;
+
+        // Force voice list to populate
+        synth.getVoices();
 
         function initAudio() {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            audioEnabled = true;
         }
+
+        startBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            initAudio();
+            startOverlay.style.display = 'none';
+            // Play a tiny silent note to unlock sound
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        });
 
         // --- Visual Effects ---
         function createSparkle() {
@@ -172,7 +214,7 @@
 
         // --- SFX Generation ---
         function playPopSound() {
-            initAudio();
+            if (!audioEnabled) return;
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             const startFreq = 140 + Math.random() * 40; 
@@ -190,7 +232,7 @@
         }
 
         function playDeflateSound() {
-            initAudio();
+            if (!audioEnabled) return;
             const duration = 0.3 + Math.random() * 0.2; 
             const bufferSize = audioCtx.sampleRate * duration;
             const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
@@ -214,7 +256,7 @@
         }
 
         function playRandomTriad() {
-            initAudio();
+            if (!audioEnabled) return;
             const now = audioCtx.currentTime;
             const root = 220 + Math.random() * 440;
             const notes = [root, root * 1.25, root * 1.5];
@@ -234,7 +276,7 @@
         }
 
         function playSprightlyArpeggio(count) {
-            initAudio();
+            if (!audioEnabled) return;
             const now = audioCtx.currentTime;
             const root = 130.81 + Math.random() * 65; 
             const isWonky = count === 67;
@@ -274,7 +316,7 @@
             }
         }
 
-        // --- Web Speech API (Works on GitHub Pages) ---
+        // --- Web Speech API ---
         function speakMotivation(count) {
             if (count === 67) return; 
 
@@ -294,9 +336,13 @@
                 phrase = short[Math.floor(Math.random() * short.length)];
             }
 
+            // Cancel any current speech
+            synth.cancel();
+
             const utterance = new SpeechSynthesisUtterance(phrase);
             const voices = synth.getVoices();
-            // Aim for British male, fallback to general English
+            
+            // Priority: British Male -> British -> English
             const britishVoice = voices.find(v => v.lang.includes('en-GB') && v.name.toLowerCase().includes('male')) || 
                                 voices.find(v => v.lang.includes('en-GB')) || 
                                 voices.find(v => v.lang.includes('en'));
@@ -349,6 +395,7 @@
         let lastRightClickTime = 0;
 
         window.addEventListener('mousedown', (e) => {
+            if (startOverlay.style.display !== 'none') return;
             if (e.button === 0 && e.detail === 1) {
                 playPopSound();
                 setBackground(getRandomColor());
@@ -358,6 +405,7 @@
 
         window.addEventListener('contextmenu', (e) => {
             e.preventDefault();
+            if (startOverlay.style.display !== 'none') return;
             const now = Date.now();
             if (now - lastRightClickTime < 300) {
                 handleDoubleClick('RIGHT');
@@ -371,7 +419,10 @@
             }
         });
 
-        window.addEventListener('dblclick', (e) => { if (e.button === 0) handleDoubleClick('LEFT'); });
+        window.addEventListener('dblclick', (e) => { 
+            if (startOverlay.style.display !== 'none') return;
+            if (e.button === 0) handleDoubleClick('LEFT'); 
+        });
 
         function handleDoubleClick(side) {
             doubleClickCount++;
@@ -393,10 +444,12 @@
         }
 
         setBackground({ r: 240, g: 240, b: 240 });
-        // Trigger voice loading
-        synth.getVoices();
-        if (synth.onvoiceschanged !== undefined) {
-            synth.onvoiceschanged = () => synth.getVoices();
+
+        // Safari and Chrome need an explicit event to load voices
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = () => {
+                synth.getVoices();
+            };
         }
     </script>
 </body>
